@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Lunapark Gecesi</title>
+<meta name="claude:search" content="Telefonda oynanan 3D lunapark korku oyunu. Oyuncu karanlık parkta yürür, tren ve dönme dolaba biner, fener ve saklanmayla canavarlardan korunur, balonu patlatır ve uyuyan dev palyaçoyu uyandırmamaya çalışır.">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#07060d;color:#f3e9d2;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block}
+#hud,#menu{position:fixed;inset:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#info{position:absolute;top:calc(8px + env(safe-area-inset-top));left:12px;right:12px;text-align:center;font-size:14px;text-shadow:0 1px 4px #000;pointer-events:none}
+#msg{color:#ffb347;font-weight:700;margin-top:4px}
+#joy{position:absolute;left:24px;bottom:24px;width:120px;height:120px;border-radius:50%;border:2px solid #f3e9d255}
+#knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#f3e9d277}
+#btns{position:absolute;right:14px;bottom:18px;display:grid;grid-template-columns:repeat(3,70px);gap:8px;direction:rtl}
+button{font:700 13px system-ui;color:#f3e9d2;background:#5a1020cc;border:2px solid #ffb34788;border-radius:50%;width:70px;height:70px;touch-action:none}
+button.on{background:#ffb347;color:#1a0a0a}
+#dot{position:absolute;left:50%;top:50%;width:4px;height:4px;background:#fff8;border-radius:50%}
+#dark{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#menu{display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:auto;background:#07060df2;text-align:center}
+h1{font:900 34px Georgia,serif;color:#ffb347;margin:8px}
+#menu p{max-width:34em;margin:4px 16px;font-size:14px;line-height:1.45}
+#go{border-radius:30px;width:200px;height:52px;margin:12px;font-size:17px;flex:none}
+</style></head><body>
+<div id="dark"></div>
+<div id="hud"><div id="dot"></div><div id="info"><div id="stat"></div><div id="msg"></div></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="btns"><button id="bF">FENER</button><button id="bH">SAKLAN</button><button id="bR">KOŞ</button><button id="bE" hidden>BİN</button><button id="bP" hidden>PATLAT</button></div></div>
+<div id="menu"><h1>Lunapark Gecesi</h1>
+<p id="end">3 sigortayı bul ve giriş kapısına dön. Telefonu yan tut: sol çubuk yürütür, ekranı sürüklemek baktırır.</p>
+<p><b>Gölge:</b> fener tut. <b>Mekanik bebek:</b> SAKLAN’a basılı tut. <b>Palyaço:</b> gözünü ayırma. <b>Balon:</b> yaklaş, bak, PATLAT. Patlarsa dev palyaço uyanır.</p>
+<button id="go">Oyuna başla</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a);
+const R=new T.WebGLRenderer({antialias:false});R.setPixelRatio(Math.min(devicePixelRatio,1.5));document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color(0x0b0a18);S.fog=new T.FogExp2(0x0b0a18,.038);
+const C=new T.PerspectiveCamera(72,1,.1,120);C.rotation.order='YXZ';S.add(C);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}addEventListener('resize',size);size();
+const amb=new T.HemisphereLight(0x6670aa,0x201018,.45);S.add(amb);
+const torch=new T.SpotLight(0xfff0cc,1.7,30,.48,.45);C.add(torch);C.add(torch.target);torch.target.position.set(0,0,-1);
+const M=(c,e)=>new T.MeshPhongMaterial({color:c,emissive:e||0,shininess:12});
+function mesh(g,c,x,y,z,p,e){const m=new T.Mesh(g,M(c,e));m.position.set(x,y,z);(p||S).add(m);return m}
+const box=(w,h,d,...a)=>mesh(new T.BoxGeometry(w,h,d),...a),ball=(r,...a)=>mesh(new T.SphereGeometry(r,14,10),...a),cyl=(a,b,h,...r)=>mesh(new T.CylinderGeometry(a,b,h,12),...r),cone=(r,h,...a)=>mesh(new T.ConeGeometry(r,h,12),...a);
+const grp=(p)=>{const g=new T.Group();(p||S).add(g);return g};
+
+// park
+mesh(new T.PlaneGeometry(90,90,45,45),0x29232b,0,0,0).rotation.x=-Math.PI/2;
+for(let i=-40;i<=40;i+=4)for(const[x,z]of[[i,-40],[i,40],[-40,i],[40,i]])box(.3,3,.3,0x6b3b2a,x,1.5,z);
+function tent(x,z,c){cyl(3,3,2.6,0xb8a98c,x,1.3,z);cone(3.8,2.6,c,x,3.9,z);box(1.3,2,.2,0x050305,x,1,z+3)}
+tent(-24,-6,0x8b1e2d);tent(25,8,0x1d5c63);tent(-10,26,0x6a2c70);tent(12,-28,0x8b1e2d);
+for(let i=0;i<22;i++){const a=i*2.4,r=12+(i*7)%24,x=Math.cos(a)*r,z=Math.sin(a)*r;cyl(.08,.08,3,0x333333,x,1.5,z);ball(.18,0x221100,x,3.1,z,0,i%3?0x995511:0x881133)}
+const gate=grp();box(.6,5,.6,0x8b1e2d,-3,2.5,38,gate);box(.6,5,.6,0x8b1e2d,3,2.5,38,gate);box(7,.8,.6,0xc98b2e,0,5,38,gate,0x331a00);
+
+// rides
+const RT=18;for(let i=0;i<72;i++){const a=i/72*6.283;const s=box(2,.08,.35,0x5c4438,Math.cos(a)*RT,.06,Math.sin(a)*RT);s.rotation.y=-a}
+const train=grp();box(1.6,.5,2.2,0xa3162c,0,.5,0,train);box(1.6,.5,.2,0xc98b2e,0,.95,-1,train);box(.15,.5,2,0xc98b2e,.75,.95,0,train);box(.15,.5,2,0xc98b2e,-.75,.95,0,train);
+let ta=1.57;
+const wheel=grp();wheel.position.set(-20,10,-22);mesh(new T.TorusGeometry(8,.15,6,48),0x7a4b32,0,0,0,wheel);
+const cabs=[];for(let i=0;i<8;i++){box(16,.08,.08,0x555555,0,0,0,wheel).rotation.z=i*.393;const c=grp();box(1.6,.2,1.4,[0xa3162c,0x1d5c63,0xc98b2e][i%3],0,-1.2,0,c);box(1.6,.7,.1,0x444444,0,-.8,-.7,c);cabs.push(c)}
+let wa=0;
+
+// fuses & boss
+const fuses=[[-27,-12],[28,3],[8,-33]].map(([x,z])=>{const f=grp();cyl(.18,.18,.6,0x33ffcc,0,0,0,f,0x119977);f.position.set(x,1,z);return f});
+function clown(body,scale){const g=grp();cone(.7,1.6,body,0,.8,0,g);ball(.4,0xe8e0d0,0,1.95,0,g);ball(.11,0xd0101c,0,1.9,.4,g,0x550000);for(const s of[-1,1]){ball(.25,0xd9541e,s*.42,2.1,0,g);ball(.07,0,s*.15,2.05,.36,g,0xffdd22)}cone(.25,.6,0x2a2a80,0,2.55,0,g);box(.34,.07,.05,0x700010,0,1.73,.36,g);g.scale.setScalar(scale);return g}
+const boss=clown(0x6a2c70,4.5);boss.position.set(24,0,-24);
+function sleep(){boss.position.set(24,0,-24);boss.rotation.set(-1.25,-.7,0);boss.position.y=1.5}sleep();
+
+// monsters
+const shadow=grp();ball(.9,0x020204,0,1.3,0,shadow);for(const s of[-.3,.3])ball(.13,0,s,1.5,.82,shadow,0xffffff);
+const doll=grp();box(.7,.9,.45,0x8a5a3a,0,1,0,doll);ball(.45,0xd9c6a5,0,1.85,0,doll);for(const s of[-1,1]){ball(.09,0,s*.17,1.9,.42,doll,0xff1111);box(.2,.6,.2,0x444444,s*.2,.3,0,doll);box(.15,.8,.15,0x666666,s*.5,1.05,0,doll)}cyl(.06,.06,.6,0xc98b2e,0,1.2,-.45,doll).rotation.x=1.57;
+const helper=clown(0x9c1b30,1);
+const balloon=grp();const skin=ball(.6,0xd0102a,0,2,0,balloon,0x440008);cyl(.02,.02,1.4,0xdddddd,0,.8,0,balloon);
+const mons=[shadow,doll,helper];mons.forEach(m=>m.visible=false);balloon.visible=false;
+
+// audio
+let ac;function beep(f,d,type,vol,pos){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.type=type;o.frequency.value=f;let v=vol,p=0;if(pos){const dx=pos.x-C.position.x,dz=pos.z-C.position.z,l=Math.hypot(dx,dz)||1;p=(dx*Math.cos(yaw)-dz*Math.sin(yaw))/l;v*=Math.max(.05,1-l/35)}g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);if(ac.createStereoPanner){const s=ac.createStereoPanner();s.pan.value=p;g.connect(s);s.connect(ac.destination)}else g.connect(ac.destination);o.start();o.stop(t+d)}
+
+// state
+let run=false,yaw=0,pitch=0,ride=null,got=0,hide=false,sprint=false,light=true,act=null,next,order,timer,bal,balNext,awake,msgT,tick=0,jx=0,jy=0,expo=0;
+const pos=V(0,0,32);
+function say(t,d){$('msg').textContent=t;msgT=d||3}
+function reset(){pos.set(0,0,32);yaw=0;pitch=0;ride=null;got=0;act=null;next=8;order=0;balNext=25;bal=0;awake=0;expo=0;light=true;hide=sprint=false;jx=jy=0;$('knob').style.transform='';$('bH').className=$('bR').className='';mons.forEach(m=>m.visible=false);balloon.visible=false;fuses.forEach(f=>f.visible=true);sleep();say('Sigortaları bul. Parlayan yeşil silindirler.',5)}
+function over(t){run=false;beep(70,1.5,'sawtooth',.4);$('end').textContent=t;$('go').textContent='Tekrar oyna';$('menu').style.display='flex'}
+const fwd=()=>V(-Math.sin(yaw),0,-Math.cos(yaw));
+function looking(m,c){const d=m.position.clone().sub(pos);d.y=0;return fwd().dot(d.normalize())>(c||.85)}
+const dist=m=>Math.hypot(m.position.x-pos.x,m.position.z-pos.z);
+function spawn(){const i=order<3?order:Math.floor(rnd(0,3));order++;const m=mons[i];const a=yaw+(i==2?rnd(2.5,3.8):rnd(-1,1));m.position.set(pos.x-Math.sin(a)*16,0,pos.z-Math.cos(a)*16);m.visible=true;act=m;timer=0;expo=0;
+say(['Gölge geliyor! Fenerini ona tut.','Mekanik bebek! SAKLAN’a basılı tut.','Arkanda bir palyaço… Gözünü ayırma.'][i],4)}
+function gone(t){act.visible=false;act=null;next=rnd(8,14);say(t)}
+function toward(m,sp,dt){const d=pos.clone().sub(m.position);d.y=0;d.normalize();m.position.addScaledVector(d,sp*dt);m.rotation.y=Math.atan2(d.x,d.z)}
+
+function update(dt){tick+=dt;
+ta-=dt*.22;train.position.set(Math.cos(ta)*RT,0,Math.sin(ta)*RT);train.rotation.y=-ta;
+wa+=dt*.18;wheel.rotation.z=wa;cabs.forEach((c,i)=>{const a=wa+i*.785;c.position.set(-20+Math.cos(a)*8,10+Math.sin(a)*8,-22)});
+let h=hide?.8:1.7;
+if(ride){const p=ride.position;pos.set(p.x,0,p.z);C.position.set(p.x,(ride===train?.5:p.y-1.1)+h,p.z)}
+else{const sp=(hide?1.2:sprint?6.5:3.6)*dt,f=fwd();pos.x+=(f.x*-jy-f.z*jx)*sp;pos.z+=(f.z*-jy+f.x*jx)*sp;pos.x=T.MathUtils.clamp(pos.x,-39,39);pos.z=T.MathUtils.clamp(pos.z,-39,39);C.position.set(pos.x,h+((jx||jy)?Math.sin(tick*(sprint?14:9))*.05:0),pos.z)}
+C.rotation.set(pitch,yaw,0);torch.intensity=light?1.7:0;
+// ride button
+const low=cabs.find(c=>c.position.y<3.6&&dist(c)<4);const near=dist(train)<3.5?train:low;
+const E=$('bE'),canOff=ride&&(ride===train||ride.position.y<3.6);E.hidden=ride?!canOff:!near;E.textContent=ride?'İN':'BİN';E.onpointerdown=()=>{if(ride){if(ride===train){pos.x*=1.15;pos.z*=1.15}else pos.z+=2.5;ride=null}else ride=near};
+fuses.forEach(f=>{f.rotation.y+=dt*2;if(f.visible&&dist(f)<2){f.visible=false;got++;beep(880,.4,'sine',.2);say(got<3?'Sigorta alındı.':'Hepsi tamam! Giriş kapısına dön.')}});
+if(got==3&&dist({position:V(0,0,38)})<3)return over('Kurtuldun! Lunapark arkanda kaldı.');
+// monsters
+if(!act&&!awake&&(next-=dt)<0)spawn();
+if(act){timer+=dt;const d=dist(act);
+if(act===shadow){const lit=light&&looking(act,.93)&&d<22;if(lit){expo+=dt;toward(act,-4,dt)}else toward(act,light?2:3.2,dt);if(expo>1.6)gone('Gölge ışıktan kaçtı.');else if(hide&&timer>9)gone('Gölge izini kaybetti.');if(tick%1<dt)beep(55,.8,'sawtooth',.25,shadow.position)}
+else if(act===doll){if(tick%.8<.4){toward(act,hide?1.2:3.6,dt);if(tick%.2<dt)beep(1200,.05,'square',.12,doll.position)}if(hide){expo+=dt;if(expo>4)gone('Bebek seni bulamadı.')}else expo=0}
+else{if(!looking(act,.6)){toward(act,3,dt);if(tick%.7<dt)beep(320,.2,'triangle',.2,helper.position)}else expo+=dt;if(expo>7||hide&&timer>8)gone('Palyaço dekorların arasına döndü.')}
+if(act&&act.visible&&d<1.3&&!(hide&&act!==helper))return over(act===shadow?'Gölge seni yuttu.':act===doll?'Mekanik bebek seni yakaladı.':'Palyaço arkandan yetişti.')}
+// balloon
+const P=$('bP');P.hidden=true;
+if(!balloon.visible&&!awake&&(balNext-=dt)<0){const a=yaw+rnd(-.8,.8);balloon.position.set(T.MathUtils.clamp(pos.x-Math.sin(a)*10,-37,37),0,T.MathUtils.clamp(pos.z-Math.cos(a)*10,-37,37));balloon.visible=true;bal=0;say('Bir balon şişiyor! Patlamadan önce söndür.',4)}
+if(balloon.visible){bal+=dt;skin.scale.setScalar(1+bal/10);if(tick%Math.max(.2,1.4-bal/18)<dt)beep(200+bal*25,.12,'sine',.25,balloon.position);
+if(dist(balloon)<(ride?9:4)&&looking(balloon)){P.hidden=false}
+if(bal>24){balloon.visible=false;awake=25;boss.rotation.set(0,0,0);boss.position.y=0;if(act){act.visible=false;act=null}S.fog.color.set(0x2a0508);S.background.set(0x2a0508);beep(40,2,'sawtooth',.5);say('BÜYÜK PATLAMA! Dev palyaço uyandı. Saklan!',5)}}
+P.onpointerdown=()=>{balloon.visible=false;balNext=rnd(20,35);beep(500,.15,'square',.2);say('Balon güvenle söndürüldü.')};
+if(awake){awake-=dt;if(!hide)toward(boss,3.1,dt);else boss.rotation.y+=dt*.6;if(tick%1.2<dt)beep(45,.9,'square',.3,boss.position);amb.intensity=Math.random()<.1?.1:.45;
+if(!hide&&dist(boss)<3.5)return over('Dev palyaço seni buldu.');
+if(awake<=0){awake=0;sleep();S.fog.color.set(0x0b0a18);S.background.set(0x0b0a18);amb.intensity=.45;balNext=30;next=10;say('Dev palyaço yeniden uyudu.')}}
+if((msgT-=dt)<0)$('msg').textContent='';
+if(tick%3<dt)beep([392,330,349,262][Math.floor(tick/3)%4]*.99,1.6,'triangle',.04);
+$('stat').textContent='Sigorta '+got+'/3'+(balloon.visible?'  |  Balon: '+Math.max(0,Math.ceil(24-bal))+' sn':'');
+$('dark').style.opacity=hide?.35:0}
+
+// controls
+let jid=null,lid=null,lx,ly;
+function joy(e){const r=$('joy').getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.max(1,Math.hypot(x,y));jx=x/l;jy=y/l;$('knob').style.transform=`translate(${jx*40}px,${jy*40}px)`}
+$('joy').onpointerdown=e=>{jid=e.pointerId;joy(e)};
+addEventListener('pointerdown',e=>{if(run&&!e.target.closest('#joy,button')){lid=e.pointerId;lx=e.clientX;ly=e.clientY}});
+addEventListener('pointermove',e=>{if(e.pointerId===jid)joy(e);if(e.pointerId===lid){yaw-=(e.clientX-lx)*.006;pitch=T.MathUtils.clamp(pitch-(e.clientY-ly)*.004,-1.1,1.1);lx=e.clientX;ly=e.clientY}});
+const up=e=>{if(e.pointerId===jid){jid=null;jx=jy=0;$('knob').style.transform=''}if(e.pointerId===lid)lid=null};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+$('bF').onpointerdown=()=>{light=!light;beep(1800,.05,'square',.1)};
+function hold(id,fn){const b=$(id),set=v=>{fn(v);b.className=v?'on':''};b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);set(true)};b.onpointerup=b.onpointercancel=()=>set(false)}
+hold('bH',v=>hide=v);hold('bR',v=>sprint=v);
+const key=(e,v)=>{const k=e.code;if(k==='KeyW')jy=v?-1:0;if(k==='KeyS')jy=v?1:0;if(k==='KeyA')jx=v?-1:0;if(k==='KeyD')jx=v?1:0;if(k==='Space')hide=v;if(k.startsWith('Shift'))sprint=v;if(v&&!e.repeat){if(k==='KeyF')$('bF').onpointerdown();if(k==='KeyE'&&!$('bE').hidden)$('bE').onpointerdown();if(k==='KeyQ'&&!$('bP').hidden)$('bP').onpointerdown()}};
+addEventListener('keydown',e=>key(e,true));addEventListener('keyup',e=>key(e,false));
+$('go').onclick=()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}reset();run=true;$('menu').style.display='none'};
+let last=0;reset();update(0);
+R.setAnimationLoop(t=>{const dt=Math.min(.05,(t-last)/1000);last=t;if(run)update(dt);R.render(S,C)});
+</script></body></html>
